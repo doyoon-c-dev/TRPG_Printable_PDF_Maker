@@ -1,4 +1,4 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -7,7 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class TrpgPrintablePdfMakerApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(TrpgPrintablePdfMakerApplication.class, args);
+		SpringApplication.run(TrpgPrintablePdfMakerApplication.class,
+				args);
 	}
 
 }

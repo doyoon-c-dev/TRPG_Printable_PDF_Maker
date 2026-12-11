@@ -11,18 +11,22 @@ interface UseCanvasOptions {
 
     canvasWidth: number;
     canvasHeight: number;
+    image?: HTMLImageElement;
+    scaleFactor: number;
 
     initialZoom?: number;
     minZoom?: number;
     maxZoom?: number;
 }
 
-export function useCanvas({ viewportWidth, viewportHeight, canvasWidth, canvasHeight, initialZoom = 1, minZoom = 0.1, maxZoom = 5, }: UseCanvasOptions) {
+export function useCanvas({ viewportWidth, viewportHeight, canvasWidth, canvasHeight, image, scaleFactor, initialZoom = 1, minZoom = 0.1, maxZoom = 5, }: UseCanvasOptions) {
 
     const [zoom, setZoom] = useState(initialZoom);
     const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
     const zoomRef = useRef(initialZoom);
     const offsetRef = useRef<Point>({ x: 0, y: 0 });
+    const previousImage = useRef(image);
+    const previousScale = useRef(scaleFactor);
 
     useEffect(() => {
         zoomRef.current = zoom;
@@ -52,10 +56,16 @@ export function useCanvas({ viewportWidth, viewportHeight, canvasWidth, canvasHe
         const scaledWidth = canvasWidth * zoomValue;
         const scaledHeight = canvasHeight * zoomValue;
 
-        const minX = Math.min(0, viewportWidth - scaledWidth);
-        const maxX = Math.max(0, viewportWidth - scaledWidth);
-        const minY = Math.min(0, viewportHeight - scaledHeight);
-        const maxY = Math.max(0, viewportHeight - scaledHeight);
+        if (scaledWidth <= 0 || scaledHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) {
+            return { x: 0, y: 0 };
+        }
+
+        const visibleWidth = Math.min(1, scaledWidth, viewportWidth);
+        const visibleHeight = Math.min(1, scaledHeight, viewportHeight);
+        const minX = visibleWidth - scaledWidth;
+        const maxX = viewportWidth - visibleWidth;
+        const minY = visibleHeight - scaledHeight;
+        const maxY = viewportHeight - visibleHeight;
 
         return {
             x: Math.min(Math.max(nextX, minX), maxX),
@@ -131,7 +141,7 @@ export function useCanvas({ viewportWidth, viewportHeight, canvasWidth, canvasHe
         offsetRef.current = clampedOffset;
         setOffset(clampedOffset);
 
-    }, [clampOffset]);
+    }, [clampOffset, minZoom, maxZoom, zoomAtPoint]);
 
     //Pointer Up
     const handlePointerUp = useCallback((e?: React.PointerEvent<HTMLElement>) => {
@@ -241,6 +251,38 @@ export function useCanvas({ viewportWidth, viewportHeight, canvasWidth, canvasHe
         setOffset(nextOffset);
 
     }, [clampOffset, initialZoom]);
+
+    useLayoutEffect(() => {
+        const lastImage = previousImage.current;
+        const lastScale = previousScale.current;
+        previousImage.current = image;
+        previousScale.current = scaleFactor;
+
+        if (lastImage !== image) {
+            resetView();
+            return;
+        }
+
+        if (!image || lastScale === scaleFactor || lastScale <= 0 || scaleFactor <= 0) return;
+
+        const centerX = viewportWidth / 2;
+        const centerY = viewportHeight / 2;
+        const ratio = scaleFactor / lastScale;
+        const currentOffset = offsetRef.current;
+        const nextOffset = clampOffset(
+            centerX - (centerX - currentOffset.x) * ratio,
+            centerY - (centerY - currentOffset.y) * ratio,
+        );
+
+        if (isDraggingRef.current) {
+            offsetStartRef.current = {
+                x: offsetStartRef.current.x + nextOffset.x - currentOffset.x,
+                y: offsetStartRef.current.y + nextOffset.y - currentOffset.y,
+            };
+        }
+        offsetRef.current = nextOffset;
+        setOffset(nextOffset);
+    }, [image, scaleFactor, viewportWidth, viewportHeight, clampOffset, resetView]);
 
     return {
         zoom,

@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState, useRef } from "react";
+import { useCallback, useMemo, useEffect, useState, useRef } from "react";
 import { useCanvas } from "@/components/hooks/useCanvas";
 import { ImageCanvas } from "@/components/ui/canvas/ImageCanvas";
 import { GridCanvas } from "@/components/ui/canvas/GridCanvas";
@@ -57,40 +57,31 @@ export function CanvasEditor() {
     const toPx = (value: number) => canvasSettings.isPx ? value : mmToPx(value, DEFAULT_DPI);
 
     //모든 설정값을 원본 좌표계(÷ scale)로 변환
-    //makePdf.ts에서 page 좌표를 / (scale * 0.01) 하는 것과 동일한 원리
-    const marginTop = toPx(canvasSettings.marginTop) / scaleFactor;
-    const marginBottom = toPx(canvasSettings.marginBottom) / scaleFactor;
-    const marginLeft = toPx(canvasSettings.marginLeft) / scaleFactor;
-    const marginRight = toPx(canvasSettings.marginRight) / scaleFactor;
     const gridSize = toPx(canvasSettings.gridSize) / scaleFactor;
-    const paperWidth = toPx(canvasSettings.paperWidth) / scaleFactor;
-    const paperHeight = toPx(canvasSettings.paperHeight) / scaleFactor;
     const gridPenSizePx = canvasSettings.gridPenSize;
 
     //margin을 제외한 실제 이미지 표시 영역 (원본 좌표계)
-    const printableWidth = paperWidth - marginRight - marginLeft;
-    const printableHeight = paperHeight - marginTop - marginBottom;
+    const printableWidth = toPx(canvasSettings.paperWidth - (canvasSettings.marginLeft + canvasSettings.marginRight)) / scaleFactor;
+    const printableHeight = toPx(canvasSettings.paperHeight - (canvasSettings.marginTop + canvasSettings.marginBottom)) / scaleFactor;
 
     //최소 축소 배율
     //이미지가 viewport보다 완전히 작아질 수 없음
     //displaySize(scaled)를 기준으로 계산해야 뷰포트에 맞게 보임
     const minZoom = useMemo(() => {
-        if (displaySize.width <= 0 || displaySize.height <= 0) return 0.1;
-
-        const zoomX = viewportSize.width / displaySize.width;
-        const zoomY = viewportSize.height / displaySize.height;
-
-        return Math.min(zoomX, zoomY);
-    }, [displaySize.width, displaySize.height, viewportSize.width, viewportSize.height]);
+        if( displaySize.width === 0 || displaySize.height === 0 || viewportSize.width === 0 || viewportSize.height === 0 ) return 1;
+        const zoom = 1 / canvasSettings.scale
+        return zoom;
+    }, [canvasSettings.scale, displaySize.width, displaySize.height, viewportSize.width, viewportSize.height, image]);
 
     //최대 확대 배율
-    const maxZoom = useMemo(() => minZoom * 4, [minZoom]);
+    const maxZoom = useMemo(() => {
+        if( displaySize.width === 0 || displaySize.height === 0 || viewportSize.width === 0 || viewportSize.height === 0 ) return 1;
+        const zoom = canvasSettings.scale * 0.1
+        return zoom;
+    }, [canvasSettings.scale, displaySize.width, displaySize.height, viewportSize.width, viewportSize.height]);
 
     //초기 확대 배율
-    const initialZoom = useMemo(() => {
-        if (!image) return 1;
-        return minZoom;
-    }, [image, minZoom]);
+    const initialZoom = 1
 
     //useCanvas hook을 사용하여 뷰포트 관련 상태 및 함수 가져오기
     //canvasWidth/Height는 displaySize(scaled) 기준 → 패닝 범위 계산용
@@ -114,6 +105,8 @@ export function CanvasEditor() {
 
             canvasWidth: displaySize.width,
             canvasHeight: displaySize.height,
+            image,
+            scaleFactor,
 
             initialZoom: initialZoom,
             minZoom: minZoom,
@@ -136,12 +129,12 @@ export function CanvasEditor() {
         return () => observer.disconnect();
     }, [viewportRef]);
 
-    const resizingGrid = useResizingGrid({ viewportSize, zoom: zoom, isResizingGrid, currentGridSize: gridSize, isPx: canvasSettings.isPx, });
-
-    //이미지나 이미지 스케일 변경 시 뷰포트 초기화
-    useEffect(() => {
-        resetView();
-    }, [image, displaySize.width, displaySize.height, canvasSettings.scale, resetView]);
+    const updateGridSize = useCallback((size: number) => {
+        setCanvasSettings((prev) => ({ ...prev, gridSize: size }));
+    }, [setCanvasSettings]);
+    const resizingGrid = useResizingGrid({
+        viewportSize, zoom, isResizingGrid, isPx: canvasSettings.isPx, onGridSizeChange: updateGridSize,
+    });
 
     //페이지 분할 좌표는 백엔드에서 계산한다.
     useEffect(() => {
@@ -222,10 +215,6 @@ export function CanvasEditor() {
         }
         
     };
-
-    useEffect(() => {
-        setCanvasSettings((prev) => ({ ...prev, gridSize: resizingGrid.reSizedGridSize, }));
-    }, [resizingGrid.reSizedGridSize, setCanvasSettings]);
 
     return (
         //뷰포트

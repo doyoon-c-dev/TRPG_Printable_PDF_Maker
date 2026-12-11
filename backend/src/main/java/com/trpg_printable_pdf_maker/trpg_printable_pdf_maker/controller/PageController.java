@@ -1,6 +1,6 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.controller;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.controller;
 
-import com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.service.PageCalculationService;
+import com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.service.PageCalculationService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;

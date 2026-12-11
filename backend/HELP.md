@@ -1,7 +1,7 @@
 # Read Me First
 The following was discovered as part of building this project:
 
-* The original package name 'com.trpg-printalbe-pdf-maker.trpg-printable-pdf-maker' is invalid and this project uses 'com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker' instead.
+* The original package name 'com.trpg-printable-pdf-maker.trpg-printable-pdf-maker' is invalid and this project uses 'com.trpg_printable_pdf_maker.trpg_printable_pdf_maker' instead.
 
 # Getting Started
 

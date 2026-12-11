@@ -10,8 +10,8 @@ export function crop(sourceCanvas: HTMLCanvasElement | HTMLImageElement, options
 
     const canvas = document.createElement("canvas");
 
-    canvas.width = options.sourceWidth;
-    canvas.height = options.sourceHeight;
+    canvas.width = Math.max(1, Math.round(options.sourceWidth));
+    canvas.height = Math.max(1, Math.round(options.sourceHeight));
 
     const ctx = canvas.getContext("2d");
 
@@ -31,8 +31,8 @@ export function crop(sourceCanvas: HTMLCanvasElement | HTMLImageElement, options
 
 
         //새 캔버스에서 그릴 크기
-        options.sourceWidth,
-        options.sourceHeight
+        canvas.width,
+        canvas.height
     );
 
     return canvas;

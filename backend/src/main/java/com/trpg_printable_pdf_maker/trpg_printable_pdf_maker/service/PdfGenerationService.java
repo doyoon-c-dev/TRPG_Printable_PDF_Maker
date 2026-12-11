@@ -1,4 +1,4 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.service;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.service;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -13,6 +13,7 @@ import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -38,24 +39,25 @@ public class PdfGenerationService {
         }
 
         Settings settings = request.settings();
-        double imageScale = image.getWidth() / request.imageWidth();
+        if (settings == null) {
+            throw new IllegalArgumentException("PDF 생성 설정이 필요합니다.");
+        }
+        double imageScaleX = image.getWidth() / request.imageWidth();
+        double imageScaleY = image.getHeight() / request.imageHeight();
         double scaleFactor = settings.scale() * 0.01;
         double marginTopMm = toMm(settings.marginTop(), settings.isPx());
-        double marginBottomMm = toMm(settings.marginBottom(), settings.isPx());
         double marginLeftMm = toMm(settings.marginLeft(), settings.isPx());
-        double marginRightMm = toMm(settings.marginRight(), settings.isPx());
         double paperWidthMm = toMm(settings.paperWidth(), settings.isPx());
         double paperHeightMm = toMm(settings.paperHeight(), settings.isPx());
-        double printableWidthMm = paperWidthMm - marginLeftMm - marginRightMm;
-        double printableHeightMm = paperHeightMm - marginTopMm - marginBottomMm;
+        double printableWidth = toPx(settings.paperWidth() - (settings.marginLeft() + settings.marginRight()), settings.isPx()) / scaleFactor;
+        double printableHeight = toPx(settings.paperHeight() - (settings.marginTop() + settings.marginBottom()), settings.isPx()) / scaleFactor;
 
-        if (scaleFactor <= 0 || printableWidthMm <= 0 || printableHeightMm <= 0
-                || imageScale <= 0 || request.imageWidth() <= 0 || request.imageHeight() <= 0) {
+        if (!Double.isFinite(scaleFactor) || scaleFactor <= 0 || printableWidth <= 0 || printableHeight <= 0
+                || !Double.isFinite(imageScaleX) || imageScaleX <= 0
+                || !Double.isFinite(imageScaleY) || imageScaleY <= 0) {
             throw new IllegalArgumentException("PDF 생성 설정이 올바르지 않습니다.");
         }
 
-        double printableWidth = toPx(printableWidthMm, false) / scaleFactor;
-        double printableHeight = toPx(printableHeightMm, false) / scaleFactor;
         double gridSize = toPx(settings.gridSize(), settings.isPx()) / scaleFactor;
         List<PageCalculationService.Page> pages = pageCalculationService.calculate(
                 new PageCalculationService.Request(
@@ -71,14 +73,15 @@ public class PdfGenerationService {
         if (pages.isEmpty()) {
             throw new IllegalArgumentException("생성할 페이지가 없습니다.");
         }
+        Color gridColor = settings.isGrid() ? parseGridColor(settings.gridPenColor()) : null;
 
         byte[] pdfBytes;
         byte[] previewBytes = null;
         try (PDDocument document = new PDDocument()) {
             for (PageCalculationService.Page page : pages) {
-                BufferedImage cropped = crop(image, page, imageScale);
-                if (settings.isGrid()) {
-                    drawGrid(cropped, gridSize * imageScale, settings);
+                BufferedImage cropped = crop(image, page, imageScaleX, imageScaleY);
+                if (gridColor != null) {
+                    drawGrid(cropped, page, gridSize, settings, gridColor);
                 }
 
                 byte[] pageImage = toPng(cropped);
@@ -92,8 +95,8 @@ public class PdfGenerationService {
                 ));
                 document.addPage(pdfPage);
 
-                float outputWidth = (float) (toMm(page.sourceWidth() * scaleFactor, settings.isPx()) * POINTS_PER_MM);
-                float outputHeight = (float) (toMm(page.sourceHeight() * scaleFactor, settings.isPx()) * POINTS_PER_MM);
+                float outputWidth = (float) (toMm(page.sourceWidth() * scaleFactor, true) * POINTS_PER_MM);
+                float outputHeight = (float) (toMm(page.sourceHeight() * scaleFactor, true) * POINTS_PER_MM);
                 float marginLeft = (float) (marginLeftMm * POINTS_PER_MM);
                 float marginTop = (float) (marginTopMm * POINTS_PER_MM);
 
@@ -121,31 +124,64 @@ public class PdfGenerationService {
         );
     }
 
-    private BufferedImage crop(BufferedImage image, PageCalculationService.Page page, double imageScale) {
-        int sourceX = Math.round((float) (page.sourceX() * imageScale));
-        int sourceY = Math.round((float) (page.sourceY() * imageScale));
-        int sourceWidth = Math.min(Math.round((float) (page.sourceWidth() * imageScale)), image.getWidth() - sourceX);
-        int sourceHeight = Math.min(Math.round((float) (page.sourceHeight() * imageScale)), image.getHeight() - sourceY);
+    private BufferedImage crop(BufferedImage image, PageCalculationService.Page page, double imageScaleX, double imageScaleY) {
+        // Round shared edges so neighboring crops use the same pixel boundary.
+        int sourceX = (int) Math.min(image.getWidth() - 1, Math.round(page.sourceX() * imageScaleX));
+        int sourceY = (int) Math.min(image.getHeight() - 1, Math.round(page.sourceY() * imageScaleY));
+        int right = (int) Math.min(image.getWidth(), Math.round((page.sourceX() + page.sourceWidth()) * imageScaleX));
+        int bottom = (int) Math.min(image.getHeight(), Math.round((page.sourceY() + page.sourceHeight()) * imageScaleY));
 
-        if (sourceX < 0 || sourceY < 0 || sourceWidth <= 0 || sourceHeight <= 0) {
-            throw new IllegalArgumentException("페이지 영역이 이미지 범위를 벗어났습니다.");
-        }
-
-        return image.getSubimage(sourceX, sourceY, sourceWidth, sourceHeight);
+        // A real slice can be narrower than one raster pixel.
+        return image.getSubimage(sourceX, sourceY, Math.max(1, right - sourceX), Math.max(1, bottom - sourceY));
     }
 
-    private void drawGrid(BufferedImage image, double gridSize, Settings settings) {
+    private Color parseGridColor(String value) {
+        if (value == null) {
+            throw new IllegalArgumentException("격자 색상이 필요합니다.");
+        }
+        String color = value.trim();
+        try {
+            if (color.matches("#[0-9a-fA-F]{8}")) {
+                int rgba = Integer.parseUnsignedInt(color.substring(1), 16);
+                return new Color(Integer.rotateRight(rgba, 8), true);
+            }
+            boolean hasAlpha = color.startsWith("rgba(");
+            if ((hasAlpha || color.startsWith("rgb(")) && color.endsWith(")")) {
+                String[] channels = color.substring(color.indexOf('(') + 1, color.length() - 1).split(",", -1);
+                if (channels.length != (hasAlpha ? 4 : 3)) {
+                    throw new IllegalArgumentException();
+                }
+                float red = Float.parseFloat(channels[0]) / 255;
+                float green = Float.parseFloat(channels[1]) / 255;
+                float blue = Float.parseFloat(channels[2]) / 255;
+                float alpha = hasAlpha ? Float.parseFloat(channels[3]) : 1;
+                if (!Float.isFinite(red) || !Float.isFinite(green) || !Float.isFinite(blue) || !Float.isFinite(alpha)) {
+                    throw new IllegalArgumentException();
+                }
+                return new Color(red, green, blue, alpha);
+            }
+            return Color.decode(color);
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException("격자 색상 형식이 올바르지 않습니다.", error);
+        }
+    }
+
+    private void drawGrid(BufferedImage image, PageCalculationService.Page page, double gridSize, Settings settings, Color gridColor) {
         Graphics2D graphics = image.createGraphics();
         try {
-            double gridPenSizePx = settings.gridPenSize();
-            graphics.setColor(Color.decode(settings.gridPenColor()));
-            graphics.setStroke(new BasicStroke((float) (gridPenSizePx / (settings.scale() * 0.01))));
+            double width = page.sourceWidth();
+            double height = page.sourceHeight();
+            graphics.scale(image.getWidth() / width, image.getHeight() / height);
+            graphics.setColor(gridColor);
+            graphics.setStroke(new BasicStroke((float) (settings.gridPenSize() / (settings.scale() * 0.01))));
 
-            for (double x = 0; x <= image.getWidth(); x += gridSize) {
-                graphics.drawLine((int) Math.round(x), 0, (int) Math.round(x), image.getHeight());
+            for (double column = 0; column * gridSize <= width + 8 * Math.ulp(width); column++) {
+                double x = column * gridSize;
+                graphics.draw(new Line2D.Double(x, 0, x, height));
             }
-            for (double y = 0; y <= image.getHeight(); y += gridSize) {
-                graphics.drawLine(0, (int) Math.round(y), image.getWidth(), (int) Math.round(y));
+            for (double row = 0; row * gridSize <= height + 8 * Math.ulp(height); row++) {
+                double y = row * gridSize;
+                graphics.draw(new Line2D.Double(0, y, width, y));
             }
         } finally {
             graphics.dispose();

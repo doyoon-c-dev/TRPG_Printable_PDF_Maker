@@ -1,4 +1,4 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.config;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;

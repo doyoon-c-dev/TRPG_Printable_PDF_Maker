@@ -20,6 +20,12 @@ export interface SplitPages {
     sourceHeight: number;
 }
 
+function snapNearInteger(value: number): number {
+    const nearest = Math.round(value);
+    const tolerance = 8 * Number.EPSILON * nearest;
+    return Math.abs(value - nearest) <= tolerance ? nearest : value;
+}
+
 export function splitPages({
     imageWidth,
     imageHeight,
@@ -29,13 +35,9 @@ export function splitPages({
     isGrid
 }: SplitPagesOptions): SplitPages[] {
 
-    if (
-        imageWidth <= 0 ||
-        imageHeight <= 0 ||
-        (isGrid && gridSize <= 0) ||
-        printableWidth <= 0 ||
-        printableHeight <= 0
-    ) {
+    const dimensions = [imageWidth, imageHeight, printableWidth, printableHeight];
+    if (isGrid) dimensions.push(gridSize);
+    if (dimensions.some(value => !Number.isFinite(value) || value <= 0)) {
         return [];
     }
 
@@ -43,13 +45,11 @@ export function splitPages({
 
     let pageWidth: number;
     let pageHeight: number;
-    let pagesX: number;
-    let pagesY: number;
 
     if (isGrid) {
         //한 페이지에 들어갈 grid cell 수
-        const cellsPerPageX = Math.floor(printableWidth / gridSize);
-        const cellsPerPageY = Math.floor(printableHeight / gridSize);
+        const cellsPerPageX = Math.floor(snapNearInteger(printableWidth / gridSize));
+        const cellsPerPageY = Math.floor(snapNearInteger(printableHeight / gridSize));
 
         if (cellsPerPageX <= 0 || cellsPerPageY <= 0) return [];
 
@@ -58,23 +58,20 @@ export function splitPages({
         pageWidth = cellsPerPageX * gridSize;
         pageHeight = cellsPerPageY * gridSize;
 
-        //이미지 전체 크기도 grid에 맞춘다.
-        pagesX = Math.ceil(imageWidth / pageWidth);
-        pagesY = Math.ceil(imageHeight / pageHeight);
-
     }
     else {
         //그리드가 없을 때는 그냥 printable 영역을 한 페이지로 사용
         pageWidth = printableWidth;
         pageHeight = printableHeight;
 
-        //올림해야함
-        //반올림이나 내림을 하면 이미지가 잘림
-        pagesX = Math.ceil(imageWidth / printableWidth);
-        pagesY = Math.ceil(imageHeight / printableHeight);
     }
 
 
+    const pagesX = Math.max(1, Math.ceil(snapNearInteger(imageWidth / pageWidth)));
+    const pagesY = Math.max(1, Math.ceil(snapNearInteger(imageHeight / pageHeight)));
+    if (!Number.isFinite(pageWidth) || !Number.isFinite(pageHeight) || pagesX * pagesY > 2_147_483_647) {
+        return [];
+    }
     const pages: SplitPages[] = [];
 
     let pageIndex = 0;
@@ -87,8 +84,10 @@ export function splitPages({
 
 
             //이미지의 크기가 페이지보다 클 경우를 대비
-            const sourceWidth = Math.min(pageWidth, imageWidth - sourceX);
-            const sourceHeight = Math.min(pageHeight, imageHeight - sourceY);
+            const sourceRight = x === pagesX - 1 ? imageWidth : (x + 1) * pageWidth;
+            const sourceBottom = y === pagesY - 1 ? imageHeight : (y + 1) * pageHeight;
+            const sourceWidth = sourceRight - sourceX;
+            const sourceHeight = sourceBottom - sourceY;
 
             pages.push({ pageIndex, sourceX, sourceY, sourceWidth, sourceHeight });
 

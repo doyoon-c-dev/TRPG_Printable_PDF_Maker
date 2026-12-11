@@ -21,7 +21,7 @@ export function GridCanvas({ width, height, gridSize, gridPenColor, gridPenSize,
     useEffect(() => {
         const canvas = canvasRef.current;
 
-        if (!canvas) return;
+        if (!canvas || width <= 0 || height <= 0) return;
 
         canvas.width = canvasWidth;
         canvas.height = canvasHeight;
@@ -32,14 +32,11 @@ export function GridCanvas({ width, height, gridSize, gridPenColor, gridPenSize,
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
-        //캔버스 초기화
-        ctx.clearRect(0, 0, width, height);
-
         //그리드 그리기
-        ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-        drawGrid({ ctx, width, height, gridSize, gridPenColor, gridPenSize: gridPenSize * renderScale });
+        ctx.setTransform(canvasWidth / width, 0, 0, canvasHeight / height, 0, 0);
+        drawGrid({ ctx, width, height, gridSize, gridPenColor, gridPenSize });
 
-    }, [width, height, gridSize, gridPenColor, gridPenSize, renderScale]);
+    }, [width, height, gridSize, gridPenColor, gridPenSize, canvasWidth, canvasHeight]);
 
     return (
         <canvas

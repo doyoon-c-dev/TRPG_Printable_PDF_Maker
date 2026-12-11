@@ -71,20 +71,21 @@ export const MapButtons = () => {
     //단위 변경 함수
     //isPx가 true이면 mm -> px, false이면 px -> mm
     //펜 두께(gridPenSize)는 항상 px이므로 단위 전환에서 제외한다.
-    const handleIsPxCange = () => {
-        const isPx = !canvasSettings.isPx;
-        const change = (value: number) => isPx ? Math.round(mmToPx(value, 300)) : Math.round(pxToMm(value, 300) * 10) / 10;
-        setCanvasSettings((prev) => ({
-            ...prev,
-            marginTop: change(prev.marginTop),
-            marginBottom: change(prev.marginBottom),
-            marginLeft: change(prev.marginLeft),
-            marginRight: change(prev.marginRight),
-            paperWidth: change(prev.paperWidth),
-            paperHeight: change(prev.paperHeight),
-            gridSize: change(prev.gridSize),
-            isPx: isPx
-        }));
+    const handleUnitChange = () => {
+        setCanvasSettings((prev) => {
+            const change = prev.isPx ? pxToMm : mmToPx;
+            return {
+                ...prev,
+                marginTop: change(prev.marginTop),
+                marginBottom: change(prev.marginBottom),
+                marginLeft: change(prev.marginLeft),
+                marginRight: change(prev.marginRight),
+                paperWidth: change(prev.paperWidth),
+                paperHeight: change(prev.paperHeight),
+                gridSize: change(prev.gridSize),
+                isPx: !prev.isPx,
+            };
+        });
     }
 
     return (
@@ -167,7 +168,7 @@ export const MapButtons = () => {
                         width="auto"
                         defaultValue={parseColor(canvasSettings.gridPenColor)}
                         size="sm"
-                        onValueChange={(e) => handleValueChange("gridPenColor", e.valueAsString)}
+                        onValueChange={(e) => handleValueChange("gridPenColor", e.value.toString("rgba"))}
                     >
                         <ColorPicker.HiddenInput />
                         <ColorPicker.Control>
@@ -200,7 +201,7 @@ export const MapButtons = () => {
                         <HelpTooltip>
                             <Text>
                                 default unit is px. If you want to use mm, change the unit.
-                                dpi is 300. So if you use mm, the size of the paper will be different from the size of the paper in px.
+                                Sizes are converted at 300 dpi.
                             </Text>
                         </HelpTooltip>
                     </HStack>
@@ -209,7 +210,7 @@ export const MapButtons = () => {
                     <Text>mm</Text>
                     <Switch.Root
                         checked={canvasSettings.isPx}
-                        onCheckedChange={handleIsPxCange}
+                        onCheckedChange={handleUnitChange}
                     >
                         <Switch.HiddenInput />
                         <Switch.Control />

@@ -19,7 +19,7 @@ export function GuideCanvas({ width, height, gridPenSize, pages, renderScale=1 }
     useEffect(() => {
         const canvas = canvasRef.current;
 
-        if (!canvas) return;
+        if (!canvas || width <= 0 || height <= 0) return;
 
         canvas.width = canvasWidth;
         canvas.height = canvasHeight;
@@ -30,8 +30,7 @@ export function GuideCanvas({ width, height, gridPenSize, pages, renderScale=1 }
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
-        ctx.clearRect(0, 0, width, height);
-        ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+        ctx.setTransform(canvasWidth / width, 0, 0, canvasHeight / height, 0, 0);
 
         if (!pages || pages.length <= 1) return;
 
@@ -56,10 +55,10 @@ export function GuideCanvas({ width, height, gridPenSize, pages, renderScale=1 }
         }
 
         ctx.strokeStyle = "rgba(255, 0, 0, 0.8)";
-        ctx.lineWidth = gridPenSize * 2 * renderScale;
+        ctx.lineWidth = gridPenSize * 2;
         ctx.stroke();
 
-    }, [width, height, pages, gridPenSize, renderScale, canvasWidth, canvasHeight]);
+    }, [width, height, pages, gridPenSize, canvasWidth, canvasHeight]);
 
     return (
         <canvas

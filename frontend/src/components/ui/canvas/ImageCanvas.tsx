@@ -23,12 +23,10 @@ export function ImageCanvas({ width, height, image, renderScale=1 }: ImageCanvas
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-        ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+        if (!image || width <= 0 || height <= 0) return;
 
-        if (!image) return;
-
-        ctx.drawImage(image, 0, 0, width, height);
-    }, [image, width, height, renderScale, canvasWidth, canvasHeight]);
+        ctx.drawImage(image, 0, 0, canvasWidth, canvasHeight);
+    }, [image, width, height, canvasWidth, canvasHeight]);
 
     return (
         <canvas

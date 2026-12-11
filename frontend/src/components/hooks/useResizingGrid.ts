@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { DEFAULT_DPI, pxToMm } from "../utils/canvas/unit";
+import { pxToMm } from "../utils/canvas/unit";
 
 interface Point {
     x: number;
@@ -17,16 +17,15 @@ interface UseResizingGridOptions {
     viewportSize: { width: number, height: number };
     zoom: number;
     isResizingGrid: boolean;
-    currentGridSize: number;
     isPx: boolean;
+    onGridSizeChange: (size: number) => void;
 }
 
-export const useResizingGrid = ({ viewportSize, zoom, isResizingGrid, currentGridSize, isPx }: UseResizingGridOptions) => {
+export const useResizingGrid = ({ viewportSize, zoom, isResizingGrid, isPx, onGridSizeChange }: UseResizingGridOptions) => {
 
     const [isDraggingGrid, setIsDraggingGrid] = useState(false);
     const [dragStart, setDragStart] = useState<Point | null>(null);
     const [gridBox, setGridBox] = useState<GridBox | null>(null);
-    const [reSizedGridSize, setReSizedGridSize] = useState(currentGridSize);
 
     const isDraggingGridRef = useRef(false);
     const dragStartRef = useRef<Point | null>(null);
@@ -121,11 +120,8 @@ export const useResizingGrid = ({ viewportSize, zoom, isResizingGrid, currentGri
         const selectedSize = squareBox.width / zoom;
 
 
-        if (selectedSize > 0) {
-            const gridSize = isPx
-                ? Math.round(selectedSize)
-                : Math.round(pxToMm(selectedSize, DEFAULT_DPI) * 10) / 10;
-            setReSizedGridSize(gridSize);
+        if (Number.isFinite(selectedSize) && selectedSize > 0) {
+            onGridSizeChange(isPx ? selectedSize : pxToMm(selectedSize));
         }
 
         isDraggingGridRef.current = false;
@@ -138,7 +134,7 @@ export const useResizingGrid = ({ viewportSize, zoom, isResizingGrid, currentGri
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
             event.currentTarget.releasePointerCapture(event.pointerId);
         }
-    }, [getViewportPoint, getSquareBox, zoom, isPx]);
+    }, [getViewportPoint, getSquareBox, zoom, isPx, onGridSizeChange]);
 
 
     // Grid 지정 취소
@@ -158,6 +154,5 @@ export const useResizingGrid = ({ viewportSize, zoom, isResizingGrid, currentGri
         handleGridPointerMove,
         handleGridPointerUp,
         cancelGridResize,
-        reSizedGridSize
     };
 }

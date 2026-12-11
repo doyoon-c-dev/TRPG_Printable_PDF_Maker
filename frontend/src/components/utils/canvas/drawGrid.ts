@@ -22,13 +22,15 @@ export function drawGrid({ ctx, width, height, gridSize, gridPenColor, gridPenSi
     ctx.beginPath();
 
     // 세로선
-    for (let x = 0; x <= width; x += gridSize) {
+    for (let column = 0; column * gridSize <= width; column++) {
+        const x = column * gridSize;
         ctx.moveTo(x, 0);
         ctx.lineTo(x, height);
     }
 
     // 가로선
-    for (let y = 0; y <= height; y += gridSize) {
+    for (let row = 0; row * gridSize <= height; row++) {
+        const y = row * gridSize;
         ctx.moveTo(0, y);
         ctx.lineTo(width, y);
     }

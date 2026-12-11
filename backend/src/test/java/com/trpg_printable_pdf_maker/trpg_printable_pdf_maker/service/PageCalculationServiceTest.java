@@ -1,4 +1,4 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.service;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.service;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +26,26 @@ class PageCalculationServiceTest {
                 new PageCalculationService.Page(4, 100, 100, 100, 50),
                 new PageCalculationService.Page(5, 200, 100, 50, 50)
         );
+    }
+
+    @Test
+    void keepsAllGridCellsAtAnExactDecimalBoundary() {
+        assertThat(service.calculate(new PageCalculationService.Request(
+                0.3, 0.3, 0.1, 0.3, 0.3, true
+        ))).containsExactly(new PageCalculationService.Page(0, 0, 0, 0.3, 0.3));
+    }
+
+    @Test
+    void ignoresFloatingPointNoiseButKeepsRealPartialPages() {
+        assertThat(service.calculate(new PageCalculationService.Request(
+                0.9, 1, 0, 0.3, 1, false
+        ))).hasSize(3);
+
+        List<PageCalculationService.Page> pages = service.calculate(new PageCalculationService.Request(
+                0.900001, 1, 0, 0.3, 1, false
+        ));
+        assertThat(pages).hasSize(4);
+        assertThat(pages.getLast().sourceWidth()).isPositive().isLessThan(0.001);
     }
 
     @Test

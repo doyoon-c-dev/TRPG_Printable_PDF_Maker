@@ -4,10 +4,18 @@ import { PdfContext, type GeneratedPdf } from "@/components/context/pdfContext";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { type CanvasSettings } from "@/components/context/canvasContext";
 import { type ImageData } from "@/components/utils/fileToImage";
-import { PDFDocument } from "pdf-lib";
 import type { SplitPages } from "../utils/canvas/splitPages";
 import { makePdf } from "../utils/canvas/makePdf";
 import { toaster } from "../ui/toaster";
+
+function downloadPdfBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
 
 export function MapContextProvider({ children }: { children: ReactNode }) {
 
@@ -128,76 +136,39 @@ export function MapContextProvider({ children }: { children: ReactNode }) {
     //pdf가 존재하지 않을 시 종료
     if (!pdf) return;
 
-    //url을 통해 pdf 다운로드
-    const url = URL.createObjectURL(pdf.blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = pdf.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-
+    downloadPdfBlob(pdf.blob, pdf.name);
   }, [generatedPdfs]);
 
-  //pdf 리스트 병합하여 다운로드
   const mergePdfs = useCallback(async () => {
+    if (generatedPdfs.length < 2 || isLoading) return;
 
-    //pdf리스트가 없거나 loading 중이면 종료
-    if (generatedPdfs.length === 0 || isLoading) return;
-
-    //로딩 중으로 변경하고 message 설정
     setIsLoading(true);
     setLoadingMessage("Downloading PDF...");
 
     try {
-      //상태 변경 직후 로딩 ui를 그릴 시간을 줌
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-
-
-      //새로운 mergedPdf를 생성
-      const mergedPdf = await PDFDocument.create();
-
-      //pdf 리스트 하나씩 순회
-      for (const generatedPdf of generatedPdfs) {
-
-        //blob형태로 저장되어 있는 pdf파일을 arrayBuffer로 변환하여 PDFDocument로 읽어들임 
-        const sourcePdf = await PDFDocument.load(await generatedPdf.blob.arrayBuffer());
-
-        //모든 페이지를 가져옴
-        //copyPages(sourcePdf, [0,1,2]) // sourcePdf에서 0,1,2번째 페이지들을 가져옴
-        //getPageIndicies() //pdf의 모든 페이지 번호를 가져옴
-        const pagesToCopy = await mergedPdf.copyPages(sourcePdf, sourcePdf.getPageIndices());
-
-        //pagesToCopy를 순회하면서 각 페이지당 addPage 호출하여 페이지 추가
-        pagesToCopy.forEach(page => mergedPdf.addPage(page));
+      const formData = new FormData();
+      for (const pdf of generatedPdfs) {
+        formData.append("files", pdf.blob, pdf.name);
       }
 
-      //메모리 상에서 만든 mergedPdf를 Byte로 변환 Uint8Array 형태
-      const mergedBytes = await mergedPdf.save();
+      const response = await fetch("/api/pdfs/merge", { method: "POST", body: formData });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        const message = response.status === 413
+          ? "The selected PDFs exceed the upload size limit."
+          : "The server could not merge the selected PDFs.";
+        throw new Error(typeof problem?.detail === "string" ? problem.detail : message);
+      }
 
-      //mergedByte 만큼의 버퍼 생성
-      const mergedBuffer = new ArrayBuffer(mergedBytes.byteLength);
-
-      //버퍼에 데이터 복사
-      new Uint8Array(mergedBuffer).set(mergedBytes);
-
-      //브라우저에서 사용 가능한 Blob으로 만듦
-      const mergedBlob = new Blob([mergedBuffer], { type: "application/pdf" });
-
-      //다운로드를 위한 임시 url 생성
-      const url = URL.createObjectURL(mergedBlob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "merged-maps.pdf";
-
-      //클릭 이벤트 실행하여 pdf 다운로드
-      link.click();
-
-      //Blob url 제거
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-    }
-    //try에서 에러가 발생해도 실행됨
-    finally {
-      //로딩 종료
+      downloadPdfBlob(await response.blob(), "merged-maps.pdf");
+    } catch (error) {
+      toaster.create({
+        title: "PDF merge failed",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+        duration: 5000,
+      });
+    } finally {
       setIsLoading(false);
       setLoadingMessage("");
     }

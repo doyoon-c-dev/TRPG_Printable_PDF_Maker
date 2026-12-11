@@ -1,6 +1,6 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.controller;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.controller;
 
-import com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.service.ImageService;
+import com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.service.ImageService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

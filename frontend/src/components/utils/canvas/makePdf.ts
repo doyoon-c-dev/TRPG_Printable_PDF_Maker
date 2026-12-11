@@ -49,10 +49,16 @@ export async function makePdf({
         ], { type: "application/json" }),
     );
 
-    const response = await axios.post<GeneratedPdfResponse>(
-        "/api/pdfs/generate",
-        formData,
-    );
+    const response = await axios.post<GeneratedPdfResponse>("/api/pdfs/generate", formData)
+        .catch((error: unknown) => {
+            if (axios.isAxiosError<{ detail?: string }>(error)) {
+                const detail = error.response?.data?.detail;
+                if (typeof detail === "string" && detail) {
+                    throw new Error(detail);
+                }
+            }
+            throw error;
+        });
 
     return {
         blob: base64ToBlob(response.data.pdfBase64, "application/pdf"),

@@ -1,4 +1,4 @@
-package com.trpg_printalbe_pdf_maker.trpg_printable_pdf_maker.service;
+package com.trpg_printable_pdf_maker.trpg_printable_pdf_maker.service;
 
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;

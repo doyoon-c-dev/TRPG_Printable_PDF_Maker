@@ -114,8 +114,7 @@ export default function FileUploadComponent({
                 justifyContent="center"
                 gap={2}
             >
-                <Button onClick={open} aria-label="upload files (PNG, JPG)">Upload Files</Button>
-                <input {...getInputProps()} aria-label="upload files (PNG, JPG)" />
+                <Button onClick={open} aria-label="upload image files">Upload Files</Button>
                 {/* 업로드된 이미지 목록 */}
                 {uploadedImages.length > 0 ? (
                     <Box
@@ -133,6 +132,7 @@ export default function FileUploadComponent({
                         border="1px solid lightgray"
                         backgroundColor={isDragActive ? "lightgray" : "white"}
                     >
+                        <input {...getInputProps()} aria-label="upload image files" />
                         {uploadedImages.map((imgData) => {
                             const isSelected = selectedImage?.key === imgData.key;
                             return (
@@ -218,9 +218,11 @@ export default function FileUploadComponent({
                         display="flex"
                         aria-label="file drop area"
                         gap={2}
+                        onClick={open}
                     >
+                        <input {...getInputProps()} aria-label="upload image files" />
                         <HiUpload aria-hidden="true" />
-                        <Text fontSize={{ base: "xs", md: "sm" }}>Drag and drop files here. (png, jpg, jpeg only)</Text>
+                        <Text fontSize={{ base: "xs", md: "sm" }}>Drag and drop image files here.</Text>
                     </Box>
                 )}
             </Box>
