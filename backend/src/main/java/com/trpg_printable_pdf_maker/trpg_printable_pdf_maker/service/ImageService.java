@@ -19,11 +19,7 @@ public class ImageService {
 
     public ProcessedImage process(MultipartFile file) throws IOException {
 
-        BufferedImage original = ImageIO.read(file.getInputStream());
-
-        if (original == null) {
-            throw new IllegalArgumentException("지원하지 않는 이미지입니다.");
-        }
+        BufferedImage original = ImageDecoder.read(file);
 
         int originalWidth = original.getWidth();
         int originalHeight = original.getHeight();

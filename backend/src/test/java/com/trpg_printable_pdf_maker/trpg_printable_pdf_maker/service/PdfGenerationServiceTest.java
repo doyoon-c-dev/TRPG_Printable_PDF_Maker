@@ -12,6 +12,7 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.springframework.mock.web.MockMultipartFile;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -23,6 +24,47 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 class PdfGenerationServiceTest {
+
+    @Test
+    void appliesJpegOrientationBeforeSplittingPages() throws Exception {
+        BufferedImage raw = new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB);
+        var graphics = raw.createGraphics();
+        graphics.setColor(Color.RED);
+        graphics.fillRect(0, 0, 20, 20);
+        graphics.setColor(Color.BLUE);
+        graphics.fillRect(20, 0, 20, 20);
+        graphics.dispose();
+
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(raw, "jpeg", jpeg);
+        byte[] bytes = jpeg.toByteArray();
+        ByteArrayOutputStream orientedJpeg = new ByteArrayOutputStream();
+        int afterJfif = 4 + ((bytes[4] & 0xff) << 8) + (bytes[5] & 0xff);
+        orientedJpeg.write(bytes, 0, afterJfif);
+        orientedJpeg.write(new byte[]{
+                (byte) 0xff, (byte) 0xe1, 0, 34, 'E', 'x', 'i', 'f', 0, 0,
+                'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1,
+                1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0
+        });
+        orientedJpeg.write(bytes, afterJfif, bytes.length - afterJfif);
+
+        PdfGenerationService service = new PdfGenerationService(new PageCalculationService());
+        PdfGenerationService.Result result = service.generate(
+                new MockMultipartFile("file", "portrait.jpg", "image/jpeg", orientedJpeg.toByteArray()),
+                new PdfGenerationService.Request(20, 40, new PdfGenerationService.Settings(
+                        true, 0, 0, 0, 0, 20, 20, false, 0, "#000000", 1, 100)));
+
+        try (PDDocument document = Loader.loadPDF(Base64.getDecoder().decode(result.pdfBase64()))) {
+            assertThat(document.getNumberOfPages()).isEqualTo(2);
+            int[] expectedColors = {0xff0000, 0x0000ff};
+            for (int index = 0; index < expectedColors.length; index++) {
+                var resources = document.getPage(index).getResources();
+                var image = (PDImageXObject) resources.getXObject(resources.getXObjectNames().iterator().next());
+                int rgb = image.getImage().getRGB(10, 10);
+                assertThat(rgb & 0xf0f0f0).isEqualTo(expectedColors[index] & 0xf0f0f0);
+            }
+        }
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"rgba(255, 0, 0, 0.5)", "#ff000080"})

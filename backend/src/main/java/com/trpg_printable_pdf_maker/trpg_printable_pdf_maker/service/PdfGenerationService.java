@@ -33,10 +33,7 @@ public class PdfGenerationService {
     }
 
     public Result generate(MultipartFile file, Request request) throws IOException {
-        BufferedImage image = ImageIO.read(file.getInputStream());
-        if (image == null) {
-            throw new IllegalArgumentException("지원하지 않는 이미지입니다.");
-        }
+        BufferedImage image = ImageDecoder.read(file);
 
         Settings settings = request.settings();
         if (settings == null) {
